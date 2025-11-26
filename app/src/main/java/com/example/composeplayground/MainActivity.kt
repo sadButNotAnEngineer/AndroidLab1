@@ -1,196 +1,161 @@
 package com.example.composeplayground
 
-import android.graphics.pdf.models.ListItem
-import android.media.Image
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
 import android.os.Bundle
-import android.widget.RadioGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.content.MediaType.Companion.Image
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role.Companion.Image
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.lifecycleScope
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import android.hardware.SensorManager
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.text.style.TextAlign
 
 @Serializable
-data class Route1 (
-    var text: String
-)
+object Route1
 @Serializable
-data class Route2 (
-    var text: String
-)
+object Route2
 @Serializable
-data class Route3 (
-    var text: String
-)
+object Route3
 
-//class Data{var text by mutableStateOf("")}
+class MainActivity : ComponentActivity(), SensorEventListener {
+    private var accelerometerVals = mutableStateListOf(0.0f, 0.0f, 0.0f)
+    private var brightness = mutableFloatStateOf(0.0f)
+    private var steps = mutableFloatStateOf(0.0f)
+    private lateinit var sensorManager : SensorManager
 
-class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashscreen = installSplashScreen()
-        var keepSplashScreen = true
+//        val splashscreen = installSplashScreen()
+//        var keepSplashScreen = false
         super.onCreate(savedInstanceState)
-        splashscreen.setKeepOnScreenCondition { keepSplashScreen }
-        lifecycleScope.launch {
-            delay(5000)
-            keepSplashScreen = false
-        }
+//        splashscreen.setKeepOnScreenCondition { keepSplashScreen }
+//        lifecycleScope.launch {
+//            delay(100)
+//            keepSplashScreen = false
+//        }
+
+        sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
+        sensorManager.registerListener(this, sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), 100000)
+        sensorManager.registerListener(this, sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT), 100000)
+        sensorManager.registerListener(this, sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER), 100000)
+
         setContent {
             val navCtl = rememberNavController()
             MaterialTheme(
                 colorScheme = if(isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
             ){
-                NavHost(navCtl, startDestination = Route1("")){
-                    composable<Route1>{
-                        Screen1(navCtl, it.toRoute<Route1>())
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    topBar = {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            Button(onClick = {navCtl.navigate(Route1)}) { Text("Accelerometer") }
+                            Button(onClick = {navCtl.navigate(Route2)}) { Text("Brightness") }
+                            Button(onClick = {navCtl.navigate(Route3)}) { Text("Step Counter") }
+                        }
                     }
-                    composable<Route2>{
-                        Screen2(navCtl, it.toRoute<Route2>())
-                    }
-                    composable<Route3>{
-                        Screen3(navCtl, it.toRoute<Route3>())
+                )
+                {padding ->
+                    NavHost(navCtl, startDestination = Route1,
+                        modifier = Modifier.padding(padding)){
+                        composable<Route1>{
+                            Screen1()
+                        }
+                        composable<Route2>{
+                            Screen2()
+                        }
+                        composable<Route3>{
+                            Screen3()
+                        }
                     }
                 }
             }
-
         }
     }
-}
 
-@Composable
-fun Screen1(controller: NavHostController, args: Route1) {
-    var text by remember { mutableStateOf(args.text) }
-    var selected by remember { mutableIntStateOf(0) }
-    var text2 by remember { mutableStateOf("") }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Red)
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center)
-    {
-        TextField(text, {newVal -> text = newVal})
-        Button(onClick = {controller.navigate(Route2(args.text))
+    override fun onResume() {
+        super.onResume()
+        listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_LIGHT, Sensor.TYPE_STEP_COUNTER).forEach {
+            sensorManager.registerListener(this, sensorManager.getDefaultSensor(it), 100000)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sensorManager.unregisterListener(this)
+    }
+
+    @Composable
+    fun Screen1() {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Red)
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center)
         {
-            popUpTo(Route1(text)) {
-                inclusive = true
-            }}
+            Text(text = accelerometerVals[0].toString())
+            Text(text = accelerometerVals[1].toString())
+            Text(text = accelerometerVals[2].toString())
+
         }
-        ){
-            Text("przejdź do licznika")
-        }
-        RadioButton(selected = (selected == 1), onClick = {
-            selected = 1
-            text2 = "wybrano 1"
-        })
-        RadioButton(selected = (selected == 2), onClick = {
-            selected = 2
-            text2 = "wybrano 2"
-        })
-        RadioButton(selected = (selected == 3), onClick = {
-            selected = 3
-            text2 = "wybrano 3"
-        })
-        RadioButton(selected = (selected == 4), onClick = {
-            selected = 4
-            text2 = "wybrano 4"
-        })
-        Text(text2)
     }
-}
-@Composable
-fun Screen2(controller: NavHostController, args: Route2) {
-    var text by remember { mutableStateOf(args.text) }
-    var count = remember { mutableIntStateOf(0) }
-    var counterText by remember { mutableStateOf("count: ${count.intValue}") }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Green)
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center)
-    {
-        TextField(text, {newVal -> text = newVal})
-        Button(onClick = {controller.navigate(Route3(text)){
-            popUpTo(Route2(text)) {
-                inclusive = true
-            }}}
-        ){
-            Text("Let's go gambling!")
-        }
-        Text(counterText, Modifier.clickable{
-            count.intValue++
-            counterText = "count: ${count.intValue}"
-        })
+    @Composable
+    fun Screen2() {
+        Text(text = brightness.floatValue.toString(), modifier = Modifier.fillMaxSize().wrapContentHeight(), textAlign = TextAlign.Center)
     }
-}
-@Composable
-fun Screen3(controller: NavHostController, args: Route3) {
-    var text by remember { mutableStateOf(args.text) }
-    var moneta = remember { mutableStateOf(R.drawable.moneta_2_zl_okret_podwodny_orzel___2012_rok) }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Blue)
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center)
-    {
-        TextField(text, {newVal -> text = newVal})
-        Button(onClick = {controller.navigate(Route1(text)){
-            popUpTo(Route3(text)) {
-                inclusive = true
-            }}}
-        ){
-            Text("Przejdź do guzików")
-        }
-        Box(modifier = Modifier.size(100.dp)){
-            Image(painter = painterResource(moneta.value), contentDescription = null, modifier = Modifier.clickable{
-                moneta.value = listOf(R.drawable.moneta_2_zl_okret_podwodny_orzel___2012_rok, R.drawable.c4m9k6qqtgtyn36c6tmz4jfc9j862h76_wm).random()
-            })
+    @Composable
+    fun Screen3() {
+        Text(text = steps.floatValue.toString(), modifier = Modifier.fillMaxSize().wrapContentHeight(), textAlign = TextAlign.Center)
+    }
+
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event != null) {
+//            Log.d("mySensorLog", "event: ${event.sensor.type}, ${event.sensor.name}")
+            when (event.sensor.type){
+                Sensor.TYPE_ACCELEROMETER -> {
+                    val v = event.values
+                    accelerometerVals[0] = v[0]
+                    accelerometerVals[1] = v[1]
+                    accelerometerVals[2] = v[2]
+                }
+
+                Sensor.TYPE_LIGHT -> {
+                    brightness.floatValue = event.values[0]
+                }
+
+                Sensor.TYPE_STEP_COUNTER -> {
+                    steps.floatValue = event.values[0]
+                }
+            }
         }
     }
 }
